@@ -70,8 +70,57 @@ export async function createPerk(req, res, next) {
 // TODO
 // Update an existing perk by ID and validate only the fields that are being updated 
 export async function updatePerk(req, res, next) {
-  
+
+  try {
+    // ✅ Define which fields are allowed to be updated
+    const allowed = ['title', 'description', 'category', 'discountPercent', 'merchant'];
+
+    // 🧼 Create an 'updates' object only with the allowed fields
+    const updates = {};
+    for (const key of Object.keys(req.body)) {
+      if (allowed.includes(key)) {
+        updates[key] = req.body[key];  // only pick safe keys
+      }
+    }
+
+    // 🚫 If no valid fields are found in the request, return 400
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields to update' });
+    }
+
+    // 🛠️ Find the perk by ID and update it
+    const doc = await Perk.findByIdAndUpdate(
+      req.params.id,     // the ID from the URL
+      { $set: updates }, // the cleaned updates
+      {
+        new: true,          // return the updated document
+        runValidators: true // enforce validation (e.g., enum, min/max)
+      }
+    );
+
+    // ❌ If the perk is not found, return 404
+    if (!doc) {
+      return res.status(404).json({ message: 'Perk not found' });
+    }
+
+    // ✅ Return the updated perk
+    return res.json(doc);
+
+  } catch (err) {
+    // ❗ Check if the error is due to violating the compound unique index
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: 'A perk with this title already exists for this merchant'
+      });
+    }
+
+    // 🚨 Handle any other unexpected error
+    next(err);
+  }
 }
+
+  
+
 
 
 // Delete a perk by ID
